@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: invoicemini
+      POSTGRES_USER: invoicemini
+      POSTGRES_PASSWORD: invoicemini
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoicemini -d invoicemini"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      APP_PORT: 3001
+      DATABASE_URL: postgres://invoicemini:invoicemini@postgres:5432/invoicemini?sslmode=disable
+      REDIS_ADDR: redis:6379
+      JWT_SECRET: dev-secret-change-me
+      FRONTEND_ORIGINS: http://localhost:3000
+      AUTO_MIGRATE: "true"
+      CACHE_TTL: 60s
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+
